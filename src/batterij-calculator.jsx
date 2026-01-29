@@ -420,13 +420,26 @@ const processFluviusData = (data) => {
     
     volume = parseFloat(String(volume).replace(',', '.')) || 0;
     
-    // BELANGRIJK: Alleen "Actief" registers tellen (kWh), niet Reactief/Capacitief/Inductief (kVArh)
+    // BELANGRIJK: Accepteer verschillende register formaten:
+    // 1. "Actief" registers (Afname Actief, Injectie Actief) - nieuwer formaat
+    // 2. "Dag/Nacht" registers (Afname Dag, Afname Nacht, Injectie Dag, Injectie Nacht) - ouder formaat
+    // NIET accepteren: Reactief, Capacitief, Inductief (kVArh in plaats van kWh)
     const registerLower = register.toLowerCase();
-    const isActief = registerLower.includes('actief') && !registerLower.includes('reactief');
-    const isAfname = registerLower.includes('afname') && isActief;
-    const isInjectie = registerLower.includes('injectie') && isActief;
     
-    // Skip niet-actieve registers
+    // Check of het een reactief register is (deze willen we NIET)
+    const isReactief = registerLower.includes('reactief') || 
+                       registerLower.includes('capacitief') || 
+                       registerLower.includes('inductief');
+    
+    // Check of het een actief/dag/nacht register is (deze willen we WEL)
+    const isActief = registerLower.includes('actief');
+    const isDagNacht = registerLower.includes('dag') || registerLower.includes('nacht');
+    const isValidRegister = (isActief || isDagNacht) && !isReactief;
+    
+    const isAfname = registerLower.includes('afname') && isValidRegister;
+    const isInjectie = registerLower.includes('injectie') && isValidRegister;
+    
+    // Skip ongeldige registers
     if (!isAfname && !isInjectie) continue;
     
     let entry = processed.find(p => p.datetime.getTime() === datetime.getTime());
